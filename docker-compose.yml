@@ -1,0 +1,29 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: production
+    container_name: sentinal-client
+    image: sentinal-client:latest
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-80}:80"
+    environment:
+      - NODE_ENV=production
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:80/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    labels:
+      - "com.project.name=sentinal-client"
+      - "com.project.env=production"
+    networks:
+      - sentinal-network
+
+networks:
+  sentinal-network:
+    driver: bridge
+    name: sentinal-network
