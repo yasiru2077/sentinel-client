@@ -102,7 +102,7 @@ export function DashboardPage() {
             className="border rounded-md p-3 text-right shrink-0"
           >
             <div style={{ color: T.faint }} className="text-[10px] mb-0.5">$ date</div>
-            <div style={{ color: T.mint }} className="text-[14px] font-semibold tabular-nums">
+            <div style={{ color: T.mint }} className="text-[14px] font-semibold tabular-nums" suppressHydrationWarning>
               {now.toLocaleTimeString()}
             </div>
             <div style={{ color: T.muted }} className="text-[10px]">

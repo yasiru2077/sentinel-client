@@ -77,7 +77,7 @@ export function ProjectsPage() {
       }
     };
     load();
-  }, [activeCompany]);
+  }, [activeCompany, user]);
 
   const onCreate = async (data: CreateProjectRequest) => {
     if (!activeCompany) return;
