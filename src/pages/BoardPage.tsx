@@ -1,20 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
-import {
-  DndContext, DragOverlay, closestCorners,
-  PointerSensor, useSensor, useSensors,
-  type DragStartEvent, type DragEndEvent,
-} from '@dnd-kit/core';
-import {
-  SortableContext, horizontalListSortingStrategy,
-  useSortable, arrayMove,
-} from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
 import toast from 'react-hot-toast';
 import {
   CircleDot, Clock, Trash2, X, Plus, Loader2,
-  ChevronDown, GripVertical, Flag, AlignLeft, Layers,
-  CheckCircle2, UserPlus,
+  ChevronDown, Flag, AlignLeft, Layers,
+  CheckCircle2, UserPlus, ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import { stageApi } from '@/api/stage';
 import { taskApi } from '@/api/task';
@@ -345,43 +335,22 @@ function CreateStageModal({
 function TaskCard({
   task,
   onClick,
-  dragging,
   stageColor,
 }: {
   task: TaskResponse;
   onClick: (t: TaskResponse) => void;
-  dragging?: boolean;
   stageColor: string;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: task.id,
-    data: { type: 'task', task },
-  });
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    opacity: isDragging ? 0.35 : 1,
-  };
-
-  const meta     = getPriorityMeta(task.priority);
+  const meta = getPriorityMeta(task.priority);
 
   return (
     <div
-      ref={setNodeRef}
-      style={{
-        ...style,
-        background: T.surface2,
-        borderColor: dragging ? T.mint : T.border,
-      }}
-      className={`rounded-lg border p-3 cursor-pointer transition-all group ${dragging ? 'shadow-2xl scale-105' : 'hover:border-[var(--faint)]'}`}
-      onMouseEnter={(e) => !dragging && (e.currentTarget.style.borderColor = `color-mix(in srgb, ${stageColor} 35%, transparent)`)}
-      onMouseLeave={(e) => !dragging && (e.currentTarget.style.borderColor = T.border)}
+      style={{ background: T.surface2, borderColor: T.border }}
+      className="rounded-lg border p-3 cursor-pointer transition-all hover:border-[var(--faint)]"
+      onMouseEnter={(e) => (e.currentTarget.style.borderColor = `color-mix(in srgb, ${stageColor} 35%, transparent)`)}
+      onMouseLeave={(e) => (e.currentTarget.style.borderColor = T.border)}
       onClick={() => onClick(task)}
-      {...attributes}
-      {...listeners}
     >
-      {/* Priority indicator + drag handle */}
       <div className="flex items-center justify-between mb-2">
         <span
           style={{ color: meta.color, background: `${meta.color}1a`, borderColor: `${meta.color}33` }}
@@ -389,13 +358,8 @@ function TaskCard({
         >
           {meta.emoji} {meta.label}
         </span>
-        <GripVertical size={11} style={{ color: T.faint }} className="opacity-0 group-hover:opacity-100 transition-opacity" />
       </div>
-
-      {/* Title */}
       <div style={{ color: T.text }} className="text-[12px] font-medium leading-snug mb-2.5">{task.title}</div>
-
-      {/* Footer */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5" title={`Created by ${task.createdByUsername}`}>
           <Avatar username={task.createdByUsername || '?'} size={18} />
@@ -414,66 +378,82 @@ function StageColumn({
   stage,
   tasks,
   color,
+  isFirst,
+  isLast,
   onTaskClick,
   onAddTask,
   onDeleteStage,
+  onMoveLeft,
+  onMoveRight,
 }: {
   stage: StageResponse;
   tasks: TaskResponse[];
   color: string;
+  isFirst: boolean;
+  isLast: boolean;
   onTaskClick: (task: TaskResponse) => void;
   onAddTask: (stageId: string) => void;
   onDeleteStage: (stageId: string) => void;
+  onMoveLeft: (stageId: string) => void;
+  onMoveRight: (stageId: string) => void;
 }) {
-  const {
-    attributes, listeners, setNodeRef: setColRef,
-    transform, transition, isDragging,
-  } = useSortable({ id: stage.id, data: { type: 'stage' } });
-
-  const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.4 : 1 };
-  const taskIds = tasks.map(t => t.id);
-
   return (
     <div
-      ref={setColRef}
-      style={{ ...style, background: T.surface, borderColor: T.border, minWidth: 240, maxWidth: 280 }}
+      style={{ background: T.surface, borderColor: T.border, minWidth: 240, maxWidth: 280 }}
       className="flex-1 rounded-xl border flex flex-col h-full max-h-full"
     >
       {/* Column header */}
-      <div
-        {...attributes} {...listeners}
-        style={{ borderColor: T.border }}
-        className="px-3 py-2.5 border-b flex items-center gap-2 cursor-grab active:cursor-grabbing group select-none"
-      >
-        <div style={{ background: `${color}22`, borderColor: `${color}44` }} className="p-1 rounded border">
+      <div style={{ borderColor: T.border }} className="px-3 py-2.5 border-b flex items-center gap-2 group">
+        <div style={{ background: `${color}22`, borderColor: `${color}44` }} className="p-1 rounded border shrink-0">
           <CircleDot size={10} style={{ color }} />
         </div>
         <span style={{ color: T.text }} className="text-[12px] font-semibold flex-1 truncate">{stage.stageName}</span>
-        <span style={{ background: `${color}1a`, color, borderColor: `${color}33` }} className="text-[10px] px-1.5 py-0.5 rounded-full border font-medium">
+        <span style={{ background: `${color}1a`, color, borderColor: `${color}33` }} className="text-[10px] px-1.5 py-0.5 rounded-full border font-medium shrink-0">
           {tasks.length}
         </span>
+
+        {/* ← → reorder buttons */}
+        <div className="flex items-center gap-0.5">
+          <button
+            onClick={() => onMoveLeft(stage.id)}
+            disabled={isFirst}
+            style={{ color: T.faint }}
+            className="p-1 rounded hover:bg-[var(--surface2)] hover:text-white disabled:opacity-20 disabled:cursor-not-allowed transition-colors"
+            title="Move left"
+          >
+            <ChevronLeft size={13} />
+          </button>
+          <button
+            onClick={() => onMoveRight(stage.id)}
+            disabled={isLast}
+            style={{ color: T.faint }}
+            className="p-1 rounded hover:bg-[var(--surface2)] hover:text-white disabled:opacity-20 disabled:cursor-not-allowed transition-colors"
+            title="Move right"
+          >
+            <ChevronRight size={13} />
+          </button>
+        </div>
+
         <button
-          onClick={(e) => { e.stopPropagation(); onDeleteStage(stage.id); }}
+          onClick={() => onDeleteStage(stage.id)}
           style={{ color: T.faint }}
-          className="opacity-40 group-hover:opacity-100 transition-all hover:text-[var(--red)] hover:scale-110 ml-1 p-1 rounded hover:bg-[rgba(242,114,108,0.1)]"
+          className="hover:text-[var(--red)] p-1 rounded hover:bg-[rgba(242,114,108,0.1)] transition-colors"
           title="Delete stage"
         >
-          <Trash2 size={16} />
+          <Trash2 size={14} />
         </button>
       </div>
 
       {/* Task list */}
       <div className="flex-1 overflow-y-auto scrollbar p-2.5 flex flex-col gap-2 min-h-[80px]">
-        <SortableContext items={taskIds}>
-          {tasks.map(task => (
-            <TaskCard
-              key={task.id}
-              task={task}
-              onClick={onTaskClick}
-              stageColor={color}
-            />
-          ))}
-        </SortableContext>
+        {tasks.map(task => (
+          <TaskCard
+            key={task.id}
+            task={task}
+            onClick={onTaskClick}
+            stageColor={color}
+          />
+        ))}
         {tasks.length === 0 && (
           <div
             style={{ borderColor: T.borderSoft, color: T.faint }}
@@ -484,12 +464,12 @@ function StageColumn({
         )}
       </div>
 
-      {/* Add task button inside column */}
+      {/* Add task button */}
       <div style={{ borderColor: T.border }} className="border-t p-2">
         <button
           onClick={() => onAddTask(stage.id)}
           style={{ color: T.faint, borderColor: 'transparent' }}
-          className="w-full flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] hover:bg-[var(--surface2)] hover:text-white hover:border-[var(--border)] border transition-colors"
+          className="w-full flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] hover:bg-[var(--surface2)] hover:text-white border transition-colors"
         >
           <Plus size={12} /> Add task
         </button>
@@ -845,18 +825,14 @@ export function BoardPage() {
   const [members, setMembers] = useState<ProjectMemberResponse[]>([]);
   const [loadingBoard, setLoadingBoard] = useState(true);
 
-  const [activeId, setActiveId]         = useState<string | null>(null);
   const [activeTask, setActiveTask]     = useState<TaskResponse | null>(null);
   const [showCreateTask, setShowCreateTask] = useState(false);
   const [showCreateStage, setShowCreateStage] = useState(false);
   const [showAddMember, setShowAddMember] = useState(false);
   const [createTaskStageId, setCreateTaskStageId] = useState('');
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
-  );
 
-  const load = useCallback(async () => {
+  const reload = useCallback(async () => {
     if (!projectId) return;
     try {
       const [stageData, taskData, memberData] = await Promise.all([
@@ -874,45 +850,41 @@ export function BoardPage() {
     }
   }, [projectId]);
 
-  useEffect(() => { load(); }, [load]);
-
-  // ── Drag handlers ────────────────────────────────────────────────────────
-
-  const handleDragStart = (e: DragStartEvent) => setActiveId(e.active.id as string);
-
-  const handleDragEnd = async (e: DragEndEvent) => {
-    setActiveId(null);
-    const { active, over } = e;
-    if (!over || active.id === over.id) return;
-
-    const activeData = active.data.current;
-    const overData   = over.data.current;
-
-    if (activeData?.type === 'stage') {
-      const oldIdx = stages.findIndex(s => s.id === active.id);
-      const newIdx = stages.findIndex(s => s.id === over.id);
-      if (oldIdx !== newIdx) {
-        setStages(arrayMove(stages, oldIdx, newIdx));
-        // Silently attempt to persist the new order; no error shown if it fails
-        stageApi.reorder(projectId!, active.id as string, { newOrderIndex: newIdx }).catch(() => {});
+  useEffect(() => {
+    if (!projectId) return;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const [stageData, taskData, memberData] = await Promise.all([
+          stageApi.list(projectId),
+          taskApi.getAll(projectId),
+          projectMemberApi.list(projectId),
+        ]);
+        if (cancelled) return;
+        setStages(stageData.sort((a, b) => a.orderIndex - b.orderIndex));
+        setTasks(taskData);
+        setMembers(memberData);
+      } catch (err) {
+        if (!cancelled) toast.error(getErrorMessage(err));
+      } finally {
+        if (!cancelled) setLoadingBoard(false);
       }
-    } else if (activeData?.type === 'task') {
-      const task = activeData.task as TaskResponse;
-      const newStageId = overData?.type === 'stage'
-        ? (over.id as string)
-        : (tasks.find(t => t.id === over.id)?.stageId ?? task.stageId);
+    };
+    load();
+    return () => { cancelled = true; };
+  }, [projectId]);
 
-      if (task.stageId !== newStageId) {
-        setTasks(prev => prev.map(t => t.id === task.id ? { ...t, stageId: newStageId } : t));
-        try {
-          await taskApi.update(projectId!, task.id, {
-            title: task.title, description: task.description,
-            priority: task.priority, stageId: newStageId,
-          });
-        } catch { load(); }
-      }
-    }
-  };
+  // ── Stage reorder via arrows ──────────────────────────────────────────────
+
+  const handleMoveStage = useCallback(async (stageId: string, direction: 'left' | 'right') => {
+    const idx = stages.findIndex(s => s.id === stageId);
+    const newIdx = direction === 'left' ? idx - 1 : idx + 1;
+    if (newIdx < 0 || newIdx >= stages.length) return;
+    const reordered = [...stages];
+    [reordered[idx], reordered[newIdx]] = [reordered[newIdx], reordered[idx]];
+    setStages(reordered);
+    stageApi.reorder(projectId!, stageId, { orderIndex: newIdx }).catch(() => {});
+  }, [stages, projectId]);
 
   // ── Actions ──────────────────────────────────────────────────────────────
 
@@ -959,7 +931,7 @@ export function BoardPage() {
       await taskApi.update(projectId!, taskId, {
         title: t.title, description: t.description, priority: t.priority, stageId: newStageId,
       });
-    } catch { load(); }
+    } catch { reload(); }
   };
 
   const handleUpdateTask = async (taskId: string, updates: Partial<TaskResponse>) => {
@@ -974,9 +946,6 @@ export function BoardPage() {
     });
   };
 
-  const draggedTask  = activeId ? tasks.find(t => t.id === activeId) : null;
-  const draggedStage = activeId && !draggedTask ? stages.find(s => s.id === activeId) : null;
-  const stageIds     = stages.map(s => s.id);
 
   return (
     <div className="flex-1 flex flex-col min-h-0 w-full">
@@ -1096,32 +1065,23 @@ export function BoardPage() {
             </div>
           </div>
         ) : (
-          <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-            <SortableContext items={stageIds} strategy={horizontalListSortingStrategy}>
-              <div className="flex gap-3 h-full" style={{ minWidth: stages.length * 260 }}>
-                {stages.map((stage, idx) => (
-                  <StageColumn
-                    key={stage.id}
-                    stage={stage}
-                    color={STAGE_COLORS[idx % STAGE_COLORS.length]}
-                    tasks={tasks.filter(t => t.stageId === stage.id)}
-                    onTaskClick={setActiveTask}
-                    onAddTask={(sid) => { setCreateTaskStageId(sid); setShowCreateTask(true); }}
-                    onDeleteStage={handleDeleteStage}
-                  />
-                ))}
-              </div>
-            </SortableContext>
-            <DragOverlay>
-              {draggedTask && (
-                <TaskCard task={draggedTask} onClick={() => {}} dragging stageColor={T.mint} />
-              )}
-              {draggedStage && (
-                <div className="w-[240px] h-[80px] rounded-xl border-2"
-                  style={{ borderColor: T.mint, background: T.surface }} />
-              )}
-            </DragOverlay>
-          </DndContext>
+          <div className="flex gap-3 h-full" style={{ minWidth: stages.length * 260 }}>
+            {stages.map((stage, idx) => (
+              <StageColumn
+                key={stage.id}
+                stage={stage}
+                color={STAGE_COLORS[idx % STAGE_COLORS.length]}
+                tasks={tasks.filter(t => t.stageId === stage.id)}
+                isFirst={idx === 0}
+                isLast={idx === stages.length - 1}
+                onTaskClick={setActiveTask}
+                onAddTask={(sid) => { setCreateTaskStageId(sid); setShowCreateTask(true); }}
+                onDeleteStage={handleDeleteStage}
+                onMoveLeft={(id) => handleMoveStage(id, 'left')}
+                onMoveRight={(id) => handleMoveStage(id, 'right')}
+              />
+            ))}
+          </div>
         )}
       </div>
 

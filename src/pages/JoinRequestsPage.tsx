@@ -66,8 +66,22 @@ export function JoinRequestsPage() {
   };
 
   useEffect(() => {
-    if (mode === 'incoming') fetchRequests();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (mode !== 'incoming') return;
+    let cancelled = false;
+    const load = async () => {
+      if (!activeCompany) return;
+      setLoading(true);
+      try {
+        const data = await joinRequestApi.getPending(activeCompany.id);
+        if (!cancelled) setPending(data);
+      } catch (e) {
+        if (!cancelled) toast.error(getErrorMessage(e));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    load();
+    return () => { cancelled = true; };
   }, [activeCompany, mode]);
 
   const onSubmitRequest = async (data: { companyName: string }) => {

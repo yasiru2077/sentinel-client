@@ -123,7 +123,7 @@ export interface UpdateStageRequest {
 }
 
 export interface ReorderStageRequest {
-  newOrderIndex: number;
+  orderIndex: number;
 }
 
 // ── Task ─────────────────────────────────────────────────────

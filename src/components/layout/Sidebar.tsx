@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   ChevronRight, ChevronDown, Users, Inbox,
@@ -40,22 +40,23 @@ export function Sidebar({ mobileOpen = false, onClose }: { mobileOpen?: boolean;
   const [treeOpen, setTreeOpen] = useState(true);
   const [members, setMembers] = useState<RoleResponse[]>([]);
 
-  const loadMembers = useCallback(async () => {
-    if (!activeCompany) {
-      setMembers([]);
-      return;
-    }
-    try {
-      const data = await companyApi.getMembers(activeCompany.id);
-      setMembers(data);
-    } catch (e) {
-      toast.error(getErrorMessage(e));
-    }
-  }, [activeCompany]);
-
   useEffect(() => {
-    loadMembers();
-  }, [loadMembers]);
+    let cancelled = false;
+    const load = async () => {
+      if (!activeCompany) {
+        setMembers([]);
+        return;
+      }
+      try {
+        const data = await companyApi.getMembers(activeCompany.id);
+        if (!cancelled) setMembers(data);
+      } catch (e) {
+        if (!cancelled) toast.error(getErrorMessage(e));
+      }
+    };
+    load();
+    return () => { cancelled = true; };
+  }, [activeCompany]);
 
   return (
     <>
